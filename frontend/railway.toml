@@ -1,5 +1,7 @@
 [build]
 dockerfilePath = "Dockerfile"
+# Redeploy only when this folder changes, not on report or document commits
+watchPatterns = ["/frontend/**"]
 
 [deploy]
 healthcheckPath = "/"
