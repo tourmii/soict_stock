@@ -2,6 +2,7 @@
  * OrderBook Service — persists orders to MongoDB
  */
 import { getDb } from './db.js';
+import { executeTrade } from './tradeService.js';
 
 export class OrderBookService {
   constructor(engine) {
@@ -47,48 +48,63 @@ export class OrderBookService {
     return filled;
   }
 
-  async checkPendingOrders() {
-    const db = getDb();
-    const pendingOrders = await db.collection('orders')
-      .find({ status: 'Pending' })
-      .toArray();
-
-    const toFill = [];
-
-    for (const order of pendingOrders) {
-      const price = this.engine.prices[order.ticker];
-      if (!price) continue;
-
-      let shouldFill = false;
-      if (order.orderType === 'Limit') {
-        if (order.type === 'Buy' && price <= order.price) shouldFill = true;
-        if (order.type === 'Sell' && price >= order.price) shouldFill = true;
-      } else if (order.orderType === 'Stop-Loss') {
-        if (order.type === 'Sell' && price <= order.price) shouldFill = true;
-      }
-
-      if (shouldFill) {
-        const filled = {
-          ...order,
-          status: 'Filled',
-          filledAt: new Date().toISOString(),
-          executionPrice: price,
-        };
-        await db.collection('orders').updateOne(
-          { _id: order._id },
-          { $set: { status: 'Filled', filledAt: filled.filledAt, executionPrice: price } }
-        );
-        toFill.push(filled);
-      }
+  /** Has the market price reached the price of this order? */
+  _isTriggered(order, price) {
+    const buy = order.type === 'Buy';
+    switch (order.orderType) {
+      case 'Limit':
+      case 'Take-Profit':
+        return buy ? price <= order.price : price >= order.price;
+      case 'Stop-Loss':
+      case 'Stop-Limit':
+        return buy ? price >= order.price : price <= order.price;
+      default:
+        return false;
     }
+  }
 
-    return toFill;
+  async checkPendingOrders() {
+    if (this._checking) return; // the previous check is still running
+    this._checking = true;
+    try {
+      const db = getDb();
+      const orders = db.collection('orders');
+      for (const order of await orders.find({ status: 'Pending' }).toArray()) {
+        const price = this.engine.prices[order.ticker];
+        if (!price || !this._isTriggered(order, price)) continue;
+
+        if (order.orderType === 'Stop-Limit') {
+          // Stop reached: from now on this is a normal limit order
+          await orders.updateOne(
+            { _id: order._id, status: 'Pending' },
+            { $set: { orderType: 'Limit', price: order.limitPrice } },
+          );
+          continue;
+        }
+
+        // Claim the order first, so that a cancel at the same time cannot win too
+        const claim = await orders.updateOne(
+          { _id: order._id, status: 'Pending' },
+          { $set: { status: 'Processing' } },
+        );
+        if (claim.modifiedCount === 0) continue;
+
+        const result = await executeTrade(db, this.engine, order);
+        await orders.updateOne({ _id: order._id }, {
+          $set: result.ok
+            ? { status: 'Filled', filledAt: new Date().toISOString(), executionPrice: result.transaction.price }
+            : { status: 'Rejected', reason: result.message },
+        });
+      }
+    } finally {
+      this._checking = false;
+    }
   }
 
   async cancelOrder(id) {
     const db = getDb();
     await db.collection('orders').updateOne(
-      { id },
+      { id, status: 'Pending' },
       { $set: { status: 'Cancelled' } }
     );
   }

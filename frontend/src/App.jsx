@@ -31,10 +31,8 @@ function App() {
   const generateInitialNews = useNewsStore((s) => s.generateInitialNews);
   const injectNews = useNewsStore((s) => s.injectNews);
   const fetchFromBackend = useNewsStore((s) => s.fetchFromBackend);
-  const checkOrders = useOrderStore((s) => s.checkOrders);
+  const openOrderCount = useOrderStore((s) => s.getOpenOrderCount());
   const loadOpenOrders = useOrderStore((s) => s.loadFromBackend);
-  const buy = usePortfolioStore((s) => s.buy);
-  const sell = usePortfolioStore((s) => s.sell);
   const recordSnapshot = usePortfolioStore((s) => s.recordSnapshot);
   const loadPortfolio = usePortfolioStore((s) => s.loadFromBackend);
   const fetchLeaderboard = useLeaderboardStore((s) => s.fetchFromBackend);
@@ -113,15 +111,15 @@ function App() {
     return () => clearInterval(interval);
   }, [simulateTick, isConnected]);
 
-  // Check pending orders on price changes
+  // The server fills pending orders: while some are open, reload them and the portfolio
   useEffect(() => {
-    const executeTrade = (type, ticker, quantity, price, orderType, orderId) => {
-      if (type === 'Buy') return buy(ticker, quantity, price, orderType, prices, orderId);
-      if (type === 'Sell') return sell(ticker, quantity, price, orderType, prices, orderId);
-      return false;
-    };
-    checkOrders(prices, executeTrade);
-  }, [prices]);
+    if (!isConnected || openOrderCount === 0) return;
+    const interval = setInterval(async () => {
+      await loadOpenOrders();
+      await loadPortfolio();
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [isConnected, openOrderCount]);
 
   // Record portfolio snapshot every 30s
   useEffect(() => {

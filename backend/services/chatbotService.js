@@ -22,7 +22,7 @@ function generateRuleBasedReply({ message = '', context = {} }) {
   let suggestions = ['Analyze my risk', 'Recommend a lesson', 'Explain diversification'];
   let cards = [];
 
-  if (/hi|hello|what can you do|help/.test(text)) {
+  if (/\b(hi|hello|what can you do|help)\b/.test(text)) {
     intent = 'GeneralGreeting';
     reply = 'Hello! I can explain SoictStock concepts, simulated portfolio risk, lessons, quizzes, orders, and platform navigation.';
   } else if (isStockQuestion(text, context)) {
@@ -147,7 +147,7 @@ function inferIntent(message = '') {
   if (/lesson|learn next|quiz/.test(text)) return text.includes('quiz') ? 'QuizHelp' : 'RecommendLesson';
   if (/consult|advisor|book|schedule/.test(text)) return text.includes('book') || text.includes('schedule') ? 'BookingSupport' : 'ConsultantRecommendation';
   if (/where|how do i|market lab|badges|leaderboard|patterns/.test(text)) return 'PlatformHelp';
-  if (/hi|hello|what can you do|help/.test(text)) return 'GeneralGreeting';
+  if (/\b(hi|hello|what can you do|help)\b/.test(text)) return 'GeneralGreeting';
   return 'GeminiAssistant';
 }
 

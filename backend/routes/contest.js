@@ -208,22 +208,6 @@ async function getOrCreateDefaultContests(db, engine) {
   return contests;
 }
 
-// Temporary drop route
-router.get('/drop', async (req, res) => {
-  const db = getDb();
-  const engine = req.app.locals.engine;
-  const contests = await db.collection('contests').find({}).toArray();
-  for (const c of contests) {
-    if (c.customStocks) {
-      engine?.removeTickerScenario(c.customStocks.map(s => s.ticker));
-      engine && (engine.stocks = engine.stocks.filter(s => !c.customStocks.some(cs => cs.ticker === s.ticker)));
-    }
-  }
-  await db.collection('contests').deleteMany({});
-  await db.collection('contest_portfolios').deleteMany({});
-  res.json({ message: 'Dropped contests' });
-});
-
 // 1. Get active contests
 router.get('/active', async (req, res) => {
   try {

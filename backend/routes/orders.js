@@ -3,15 +3,19 @@ const router = Router();
 
 router.post('/', async (req, res) => {
   const orderBook = req.app.locals.orderBook;
-  const { type, ticker, orderType, quantity, price, userId } = req.body;
+  const { type, ticker, orderType, quantity, price, limitPrice, userId } = req.body;
   if (!type || !ticker || !orderType || !quantity) {
     return res.status(400).json({ message: 'Missing required fields' });
+  }
+  if (orderType === 'Stop-Limit' && !(parseFloat(limitPrice) > 0)) {
+    return res.status(400).json({ message: 'Stop-Limit needs a limit price' });
   }
   try {
     const order = await orderBook.placeOrder({
       type, ticker, orderType,
       quantity: parseInt(quantity),
       price: parseFloat(price) || undefined,
+      limitPrice: parseFloat(limitPrice) || undefined,
       userId: userId || 'default',
     });
     res.json(order);

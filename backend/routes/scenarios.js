@@ -2,9 +2,9 @@ import { Router } from 'express';
 const router = Router();
 
 const SCENARIOS = {
-  crisis_2008: { name: '2008 Financial Crisis', driftOverrides: { crisis: -0.003 }, volatilityMultipliers: { crisis: 2.5 } },
-  tech_bubble: { name: '2000 Tech Bubble', driftOverrides: { bubble: 0.004 }, volatilityMultipliers: { bubble: 1.5 } },
-  covid_2020: { name: 'COVID March 2020', driftOverrides: { covid: -0.008 }, volatilityMultipliers: { covid: 4.0 } },
+  crisis_2008: { name: '2008 Financial Crisis', driftOverrides: { crisis_2008: -0.003 }, volatilityMultipliers: { crisis_2008: 2.5 } },
+  tech_bubble: { name: '2000 Tech Bubble', driftOverrides: { tech_bubble: 0.004 }, volatilityMultipliers: { tech_bubble: 1.5 } },
+  covid_2020: { name: 'COVID March 2020', driftOverrides: { covid_2020: -0.008 }, volatilityMultipliers: { covid_2020: 4.0 } },
   inflation: { name: 'High Inflation', driftOverrides: { inflation: -0.0005 }, volatilityMultipliers: { inflation: 1.3 } },
 };
 

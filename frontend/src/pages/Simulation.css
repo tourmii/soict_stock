@@ -879,6 +879,7 @@
 .open-orders-list {
   overflow-y: auto;
   max-height: 100px;
+  flex-shrink: 0;
 }
 
 .open-order-row {
@@ -904,7 +905,8 @@
 
 .recent-trades {
   overflow-y: auto;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-height: 60px;
 }
 
 .recent-trade-row {

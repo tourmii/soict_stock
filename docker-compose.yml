@@ -24,6 +24,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      MONGODB_URI: mongodb://mongodb:27017/soict_stock
     env_file:
       # Loads GNEWS_API_KEY (and any other secrets); MONGODB_URI above takes precedence
       - ./backend/.env

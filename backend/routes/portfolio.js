@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../services/db.js';
-import { positionEquity, updateLeaderboard } from '../services/valuation.js';
+import { positionEquity } from '../services/valuation.js';
+import { executeTrade } from '../services/tradeService.js';
 
 const router = Router();
 const INITIAL_CASH = 150000;
@@ -64,72 +65,10 @@ router.get('/', async (req, res) => {
 
 /* Execute a trade (buy/sell) */
 router.post('/trade', async (req, res) => {
-  const engine = req.app.locals.engine;
-  const { userId = 'default', type, ticker, quantity, orderType = 'Market' } = req.body;
-  const db = getDb();
-
-  if (!type || !ticker || !quantity || quantity <= 0) {
-    return res.status(400).json({ message: 'Missing required fields' });
-  }
-
   try {
-    let portfolio = await db.collection('portfolios').findOne({ userId });
-    if (!portfolio) {
-      portfolio = { userId, cash: INITIAL_CASH, holdings: {}, initialCash: INITIAL_CASH };
-      await db.collection('portfolios').insertOne(portfolio);
-    }
-
-    const currentPrice = engine.prices[ticker];
-    if (!currentPrice) return res.status(404).json({ message: 'Unknown ticker' });
-
-    const total = quantity * currentPrice;
-    const holdings = portfolio.holdings || {};
-    const existing = holdings[ticker] || { shares: 0, avgPrice: 0, realizedPL: 0 };
-
-    if (type === 'Buy') {
-      if (total > portfolio.cash) {
-        return res.status(400).json({ message: 'Insufficient funds' });
-      }
-      const totalShares = existing.shares + quantity;
-      const avgPrice = (existing.avgPrice * existing.shares + currentPrice * quantity) / totalShares;
-
-      holdings[ticker] = { shares: totalShares, avgPrice, realizedPL: existing.realizedPL };
-      await db.collection('portfolios').updateOne(
-        { userId },
-        { $set: { cash: portfolio.cash - total, holdings, updatedAt: new Date().toISOString() } }
-      );
-    } else if (type === 'Sell') {
-      if (existing.shares < quantity) {
-        return res.status(400).json({ message: 'Insufficient shares' });
-      }
-      const realizedPL = (currentPrice - existing.avgPrice) * quantity;
-      const remainingShares = existing.shares - quantity;
-
-      if (remainingShares === 0) {
-        holdings[ticker] = { shares: 0, avgPrice: 0, realizedPL: existing.realizedPL + realizedPL };
-      } else {
-        holdings[ticker] = { shares: remainingShares, avgPrice: existing.avgPrice, realizedPL: existing.realizedPL + realizedPL };
-      }
-      await db.collection('portfolios').updateOne(
-        { userId },
-        { $set: { cash: portfolio.cash + total, holdings, updatedAt: new Date().toISOString() } }
-      );
-    } else {
-      return res.status(400).json({ message: 'Invalid trade type' });
-    }
-
-    // Record transaction
-    const tx = {
-      userId, type, ticker, orderType, quantity, price: currentPrice, total,
-      status: 'Filled', createdAt: new Date().toISOString(),
-    };
-    await db.collection('transactions').insertOne(tx);
-
-    // Update leaderboard (value includes market holdings + open futures equity)
-    await updateLeaderboard(db, engine, userId);
-
-    const updatedPortfolio = await db.collection('portfolios').findOne({ userId });
-    res.json({ success: true, transaction: tx, cash: updatedPortfolio.cash, holdings: updatedPortfolio.holdings });
+    const result = await executeTrade(getDb(), req.app.locals.engine, req.body);
+    if (!result.ok) return res.status(result.status).json({ message: result.message });
+    res.json({ success: true, transaction: result.transaction, cash: result.cash, holdings: result.holdings });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

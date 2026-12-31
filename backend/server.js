@@ -21,6 +21,7 @@ import leverageRoutes, { checkLiquidations } from './routes/leverage.js';
 import blogRoutes from './routes/blogs.js';
 import learningRoutes from './routes/learning.js';
 import chatbotRoutes from './routes/chatbot.js';
+import { saveAllSnapshots } from './services/snapshotService.js';
 import { setupPriceStream } from './websocket/priceStream.js';
 
 // When RESET_ON_BOOT is enabled, wipe market history + contest state so prices
@@ -137,6 +138,14 @@ async function main() {
   // Liquidation check every 30 seconds
   const db30 = getDb();
   setInterval(() => checkLiquidations(db30, engine), 30_000);
+
+  // Fill triggered limit/stop orders on every price update interval
+  setInterval(() => orderBook.checkPendingOrders()
+    .catch((err) => console.error('Order check error:', err)), 3_000);
+
+  // Daily portfolio values for the risk metrics (refreshed every 10 minutes)
+  setInterval(() => saveAllSnapshots(db30, engine)
+    .catch((err) => console.error('Snapshot error:', err)), 600_000);
 }
 
 main().catch((err) => {

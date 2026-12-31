@@ -61,7 +61,7 @@ export default function OrderForm() {
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (quantity <= 0) return;
 
     if (orderType === 'Market') {
@@ -87,7 +87,20 @@ export default function OrderForm() {
         addToast({ type: 'error', title: 'Invalid price', message: 'Please enter a valid price.' });
         return;
       }
-      addOrder({ type: side, ticker, orderType, quantity, price: triggerPrice });
+      const limitAfterStop = parseFloat(limitPrice);
+      if (needsLimitAfterStop && !(limitAfterStop > 0)) {
+        addToast({ type: 'error', title: 'Invalid price', message: 'Please enter a valid limit price.' });
+        return;
+      }
+      try {
+        await addOrder({
+          type: side, ticker, orderType, quantity, price: triggerPrice,
+          ...(needsLimitAfterStop && { limitPrice: limitAfterStop }),
+        });
+      } catch (err) {
+        addToast({ type: 'error', title: 'Order failed', message: err.message });
+        return;
+      }
       addToast({ type: 'info', title: `${orderType} Order Placed`, message: `${side} ${quantity} ${ticker} @ ${formatCurrency(triggerPrice)}` });
       setQuantity(1);
       setLimitPrice('');
