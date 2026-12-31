@@ -28,12 +28,16 @@ function getDatabaseName(uri) {
 export async function connectDB() {
   if (db) return db;
   if (!MONGODB_URI) {
-    throw new Error('MONGODB_URI is missing. Add it to backend/services/.env before starting the backend.');
+    throw new Error('MONGODB_URI is missing. Locally, add it to backend/services/.env. On Railway, add it in the Variables tab of the backend service.');
   }
 
   const dbName = getDatabaseName(MONGODB_URI);
   client = new MongoClient(MONGODB_URI);
-  await client.connect();
+  try {
+    await client.connect();
+  } catch (err) {
+    throw new Error(`Cannot connect to MongoDB (${err.message}). Check MONGODB_URI, and on Atlas allow the server's IP address under Network Access.`, { cause: err });
+  }
   db = client.db(dbName);
 
   // Create indexes for performance
